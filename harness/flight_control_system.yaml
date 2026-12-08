@@ -1,7 +1,7 @@
 # Flight control system harness (work in progress)
-# Scope so far: PDB -> Cube Orange+ power link, and two DroneCAN links:
-# Cube CAN1 -> Sierra PrecisionPoint-Pro GPS (CAN1.1), with the airspeed sensor daisy-chained
-# behind it (GPS CAN1.2 -> airspeed sensor), and Cube CAN2 -> port 1 of the passive CAN splitter
+# Scope so far: PDB -> Cube Orange+ power link, two DroneCAN links and one I2C link:
+# Cube CAN1 -> Sierra PrecisionPoint-Pro GPS (CAN1.1, the only node on CAN1), Cube I2C2 -> Sierra
+# TrueSpeed V2 airspeed sensor (I2C), and Cube CAN2 -> port 1 of the passive CAN splitter
 # (the servo branches, ports 2 to 5, are in actuators_left_fuselage_system.yaml and actuators_right_fuselage_system.yaml).
 # The LightWare GRF-500 LiDAR is wired to the Cube GPS2 port (UART8, SERIAL4 in ArduPilot).
 # ServoBoard and the other signals come later.
@@ -10,7 +10,7 @@
 
 metadata:
   title: Flight control system
-  description: Flight controller power link, DroneCAN links (GPS and daisy-chained airspeed sensor on CAN1, CAN splitter port 1 on CAN2) and LiDAR on GPS2
+  description: Flight controller power link, DroneCAN links (GPS on CAN1, CAN splitter port 1 on CAN2), airspeed sensor on I2C2 and LiDAR on GPS2
 
 # Parts that are bought but are not connectors or cables (WireViz adds these lines to the BOM).
 # Designators use the tags of docs/component_list.md.
@@ -38,8 +38,11 @@ additional_bom_items:
     designators: GPS
     manufacturer: Sierra
 
-  # Airspeed sensor: Sierra TrueSpeed V2, daisy-chained behind the GPS on CAN1.
-  - description: Airspeed sensor, TrueSpeed V2 (DroneCAN)
+  # Airspeed sensor: Sierra TrueSpeed V2, on the Cube I2C2 port (user decision, 20 Nov 2026; it was
+  # daisy-chained behind the GPS on CAN1 before).
+  # TODO: confirm with Sierra that SA-TSPD 0019 is the I2C version (or the I2C part number), the
+  # sensor's I2C connector and pin order, its I2C address and the ArduPilot ARSPD_TYPE to use.
+  - description: Airspeed sensor, TrueSpeed V2 (I2C)
     qty: 1
     designators: SPD
     manufacturer: Sierra
@@ -85,28 +88,26 @@ connectors:
     notes: "Cube Orange+ POWER1. CURRENT and VOLTAGE are analog, 3.3 V max."
     pinlabels: [VCC, VCC, CURRENT, VOLTAGE, GND, GND]
 
-  # ---- DroneCAN: Cube CAN1 -> GPS -> airspeed sensor (daisy chain), Cube CAN2 -> CAN splitter ---
+  # ---- DroneCAN: Cube CAN1 -> GPS, Cube CAN2 -> CAN splitter --------------------------------
   # All CAN ports below use the Pixhawk standard 4-pin order: 1 VCC (5 V), 2 CAN_H, 3 CAN_L, 4 GND.
-  # The Cube and the Sierra GPS document this order. For the airspeed sensor it is an ASSUMPTION,
-  # because Sierra has no pinout document. TODO: get it from Sierra before the first power-up.
+  # The Cube and the Sierra GPS document this order.
   # Cube ports: the CubePilot interface specification (docs.cubepilot.org, The Cube, interface
   # specifications) says the high-density ports use JST-GH 1.25 mm cabling and gives the CAN ports
   # 4 pins. It does not name a connector part per port, so JST GH 4-pin for CAN1/CAN2 is the
   # standard, not a per-port statement. Pin 1 is VCC_5V (red) in the Cube pin tables; the page does
   # not say which physical end of the header is pin 1.
   # TODO: confirm the CAN1/CAN2 headers on the real carrier (SM04B-GHS-TB expected) and the series
-  # of the GPS and airspeed sensor ports before buying plugs.
+  # of the GPS port before buying plugs.
 
-  # Cube Orange+ CAN1: GPS, with the airspeed sensor daisy-chained behind it. The bus is point to
-  # point at the Cube end and the airspeed sensor is the far end, so both ends need 120 ohm
-  # termination. Cube end: each Cube CAN port is terminated with 120 ohm (docs/CAN Termination for
-  # Servos.md); confirm by measuring CAN_H to CAN_L with nothing plugged in and power off.
+  # Cube Orange+ CAN1: GPS only (point to point). Both ends need 120 ohm termination: the Cube end
+  # is terminated on every Cube CAN port (docs/CAN Termination for Servos.md; confirm by measuring
+  # CAN_H to CAN_L with nothing plugged in and power off), and the GPS is now the far end.
   FC_CAN1:
     type: JST GH 4-pin plug housing
     subtype: female
     manufacturer: JST
     mpn: GHR-04V-S   # TODO: confirm series on the carrier
-    notes: "Cube Orange+ CAN1 (GPS, then airspeed sensor). The Cube supplies the 5 V on pin 1. Cube end is terminated (120 ohm)."
+    notes: "Cube Orange+ CAN1 (GPS only). The Cube supplies the 5 V on pin 1. Cube end is terminated (120 ohm)."
     pinlabels: [VCC, CAN_H, CAN_L, GND]
 
   # Cube Orange+ CAN2: passive CAN splitter port 1, which feeds the four servos (ports 2 to 5 are in
@@ -135,41 +136,38 @@ connectors:
     pinlabels: [VCC_5V, CAN_H, CAN_L, GND]
     hide_disconnected_pins: true
 
-  # Sierra PrecisionPoint-Pro CAN1.1: first node on the CAN1 bus, with the airspeed sensor behind it
-  # on CAN1.2. It is NOT an end node any more, so its termination must stay OFF (CAN_TERM=0, which
-  # is also the Sierra default).
-  # TODO: confirm in the Sierra manual that CAN1.1 and CAN1.2 are bussed inside the module (CAN
-  # lines and 5 V), and that 5 V 250 mA is the module's own draw (the sensor adds about 50 mA).
+  # Sierra PrecisionPoint-Pro CAN1.1: the only node on the CAN1 bus, so it IS the far end now (the
+  # airspeed sensor moved to I2C). Its termination must be ON: CAN_TERM=1 (the Sierra default is 0).
+  # CAN1.2 is left unused. TODO: confirm the CAN_TERM parameter name and that 5 V 250 mA is the
+  # module's own draw.
   GPS_CAN1_1:
     type: JST GH 4-pin plug housing
     subtype: female
     manufacturer: JST
     mpn: GHR-04V-S
-    notes: "Sierra PrecisionPoint-Pro CAN1.1 (from the Cube). Max 5 V 250 mA for the module. Not the end node: termination off (CAN_TERM=0, the Sierra default)."
+    notes: "Sierra PrecisionPoint-Pro CAN1.1 (from the Cube). Max 5 V 250 mA for the module. End node of CAN1: termination ON (CAN_TERM=1, not the Sierra default). CAN1.2 unused."
     pinlabels: [VCC, CAN_H, CAN_L, GND]
 
-  # Sierra PrecisionPoint-Pro CAN1.2: the daisy chain output towards the airspeed sensor. Pin order
-  # assumed the same as CAN1.1 (Pixhawk standard).
-  GPS_CAN1_2:
+  # ---- I2C: Cube I2C2 -> Sierra TrueSpeed V2 airspeed sensor --------------------------------
+  # Cube I2C port, Pixhawk standard 4-pin order: 1 VCC (5 V), 2 SCL, 3 SDA, 4 GND (CubePilot
+  # interface specification). The sensor end uses the same order as an ASSUMPTION: Sierra has no
+  # pinout document. TODO: get the sensor connector, pin order, I2C address and logic level from
+  # Sierra before the first power-up, and confirm the I2C2 header on the ADS-B carrier.
+  FC_I2C2:
     type: JST GH 4-pin plug housing
     subtype: female
     manufacturer: JST
-    mpn: GHR-04V-S
-    notes: "Sierra PrecisionPoint-Pro CAN1.2 (to the airspeed sensor). Pin order assumed same as CAN1.1."
-    pinlabels: [VCC, CAN_H, CAN_L, GND]
+    mpn: GHR-04V-S   # TODO: confirm series on the carrier
+    notes: "Cube Orange+ I2C2 (airspeed sensor). The Cube supplies the 5 V on pin 1."
+    pinlabels: [VCC, SCL, SDA, GND]
 
-  # Sierra TrueSpeed V2 airspeed sensor, last node on the CAN1 bus behind the GPS. Pin order
-  # assumed (see above).
-  # Termination: Sierra's default is OFF, and whether to terminate this far end is UNSETTLED.
-  # TODO: decide (enable the sensor termination if it has one, or a 120 ohm resistor across CAN_H
-  # and CAN_L at this end, or none), since it is the far end of the bus.
-  ARSP_CAN:
+  ARSP_I2C:
     type: JST GH 4-pin plug housing
     subtype: female
     manufacturer: JST
-    mpn: GHR-04V-S
-    notes: "Sierra TrueSpeed V2 CAN port, about 50 mA nominal. Pin order assumed Pixhawk standard. Far end of the CAN1 bus: termination off by default, decision open."
-    pinlabels: [VCC, CAN_H, CAN_L, GND]
+    mpn: GHR-04V-S   # TODO: confirm the sensor connector
+    notes: "Sierra TrueSpeed V2 I2C port, about 50 mA nominal. Pin order assumed Pixhawk standard (VCC, SCL, SDA, GND)."
+    pinlabels: [VCC, SCL, SDA, GND]
 
   # ---- LightWare GRF-500 LiDAR -> Cube GPS2 (UART, 3.3 V logic) ------------------------------
   # GRF-500 serial/I2C port: JST SUR 8-pin (mating housing 08SUR-32S, an IDC part for 32 AWG wire,
@@ -229,15 +227,15 @@ cables:
     length: 0   # TODO: real length after layout analysis
     notes: "Cube CAN1 to GPS. Twist CAN_H/CAN_L."
 
-  # GPS CAN1.2 -> airspeed sensor (daisy chain). Expected to be long (sensor position not fixed
-  # yet). Load is about 50 mA, so the 5 V drop on 26 AWG is small even for a few metres. For a long
-  # run keep CAN_H/CAN_L twisted and consider a shielded cable.
+  # Cube I2C2 -> airspeed sensor. 5 V, SCL, SDA, GND. I2C is not made for long cables: keep this run
+  # short (the sensor sits in the nose, about 0.5 m from the Cube) and do not twist SCL with SDA.
+  # Load is about 50 mA, small on 26 AWG.
   W_FC_03:
     wirecount: 4
     gauge: 26 AWG
     colors: [RD, YE, GN, BK]
-    length: 0   # TODO: real length after layout analysis, expected long
-    notes: "GPS CAN1.2 to airspeed sensor (daisy chain). Twist CAN_H/CAN_L; long run."
+    length: 0   # TODO: real length after layout analysis
+    notes: "Cube I2C2 to airspeed sensor. Wires: 1 5 V, 2 SCL, 3 SDA, 4 GND. Keep short."
 
   # Cube GPS2 -> GRF-500. 4 wires: 5 V, sensor TXD to Cube RX, Cube TX to sensor RXD, GND.
   # Only GND pin 7 is used (pin 8 is also GND on the sensor). Load is 120 mA typical, 250 mA at
@@ -274,10 +272,10 @@ connections:
     - W_FC_02: [1, 2, 3, 4]
     - GPS_CAN1_1: [VCC, CAN_H, CAN_L, GND]
 
-  # Airspeed sensor daisy-chained behind the GPS.
-  - - GPS_CAN1_2: [VCC, CAN_H, CAN_L, GND]
+  # Airspeed sensor on I2C2.
+  - - FC_I2C2: [VCC, SCL, SDA, GND]
     - W_FC_03: [1, 2, 3, 4]
-    - ARSP_CAN: [VCC, CAN_H, CAN_L, GND]
+    - ARSP_I2C: [VCC, SCL, SDA, GND]
 
   # Cube CAN2 -> CAN splitter port 1 (CAN_H, CAN_L, GND; pin 1 5 V not wired).
   - - FC_CAN2: [CAN_H, CAN_L, GND]

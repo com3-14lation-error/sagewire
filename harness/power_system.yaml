@@ -1,6 +1,6 @@
 # Power system harness (work in progress)
-# Scope: battery -> PDB -> the two KDE UBECUVC (inputs only), PDB ESC pads -> XT90 female at the wing
-# split (VTOL motors), and PDB ESC pad -> forward-thrust ESC (direct, no wing split).
+# Scope: battery -> PDB -> the two KDE UBECUVC (inputs only), PDB ESC pads -> Molex wing-root board power
+# pads (VTOL motors), battery connectors -> PDB J2, and PDB ESC pad -> forward-thrust ESC (direct, no wing split).
 # The PDB -> flight controller link lives in flight_control_system.yaml.
 #
 # BEC architecture (current decision): two KDE UBECUVC, both on PDB ESC pads (battery bus).
@@ -64,7 +64,7 @@ connectors:
   # Battery input (J2). Per the axldrone PDB-400A datasheet it is bolted (3 mm bolt, ring lugs
   # on the battery cable), not soldered. The lugs belong to the battery cable, so they are added
   # when the battery side is decided. Board feature, so not in the BOM.
-  # Battery side (connector, cable) is not decided yet, so only the PDB end is shown.
+  # Battery side: one Molex battery connector board per pack (BATT_FWD_PDB, BATT_AFT_PDB below).
   PDB_J2BAT:
     type: Bolted ring-lug terminals (3 mm bolt)
     notes: "PDB battery input (J2). Board range 14-60 V. Battery: 12S 2P, 48.0 V nominal, 50.4 V max."
@@ -157,40 +157,42 @@ connectors:
     pinlabels: [CAP_POS, CAP_NEG]
     ignore_in_bom: true   # listed as a capacitor in additional_bom_items
 
-  # Wing split, fuselage side: one XT90 female per VTOL motor ESC. The wing side (XT90 male, then
-  # the ESC) is added with the actuators system. The ESC power pads sit on the battery bus, so
-  # these carry full battery voltage (50.4 V max) and the motor current.
-  # Synthetic pin IDs (the XT90 has no pin numbers); the housing is keyed, so polarity cannot
-  # be reversed.
-  # Variant: plain XT90 (no anti-spark), decided. Use one variant on both sides of the split. XT90 is
-  # rated for 90 A continuous: check against the real ESC peak current.
-  XT90_VTOL1_F:
-    type: XT90 female (plain)
-    subtype: female
-    manufacturer: Amass
-    notes: "VTOL motor 1 (front right) power, wing split (fuselage side)"
-    pinlabels: [POS, NEG]
+  # Wing roots, fuselage side: the power pads of the wing-root boards (Molex 2195640027, defined
+  # with their BOM lines in actuators_left/right_fuselage_system.yaml). P1 VBAT_F / P2 GND_F feed the
+  # front-boom ESC, P4 VBAT_R / P3 GND_R the rear-boom ESC of that wing. 130 A per power contact.
+  # Replaces the four wing-root power contact females (Dec 2026).
+  WR_L_FUS_PWR:
+    type: Wing-root board, fuselage side (Molex 2195640027), power pads only
+    pinlabels: [VBAT_F, GND_F, GND_R, VBAT_R]
+    ignore_in_bom: true
+  WR_R_FUS_PWR:
+    type: Wing-root board, fuselage side (Molex 2195640027), power pads only
+    pinlabels: [VBAT_F, GND_F, GND_R, VBAT_R]
+    ignore_in_bom: true
 
-  XT90_VTOL2_F:
-    type: XT90 female (plain)
-    subtype: female
-    manufacturer: Amass
-    notes: "VTOL motor 2 (rear left) power, wing split (fuselage side)"
-    pinlabels: [POS, NEG]
-
-  XT90_VTOL3_F:
-    type: XT90 female (plain)
-    subtype: female
-    manufacturer: Amass
-    notes: "VTOL motor 3 (front left) power, wing split (fuselage side)"
-    pinlabels: [POS, NEG]
-
-  XT90_VTOL4_F:
-    type: XT90 female (plain)
-    subtype: female
-    manufacturer: Amass
-    notes: "VTOL motor 4 (rear right) power, wing split (fuselage side)"
-    pinlabels: [POS, NEG]
+  # Battery connectors (Dec 2026): Molex EXTreme Guardian HD 3P+15S+3P, one per pack (V2: forward
+  # and aft packs, top-loaded). PDB side = plug 2195620023 (male) on a small PCB (PCBs/Battery
+  # Connector, BatteryConn_Male_PDBSide); battery side = the matching receptacle in the battery
+  # cartridge (not in this harness). Power: P1+P2+P3 = BATT-, P4+P5+P6 = BATT+ (3 contacts in
+  # parallel per pole). 12S balance on the signal pins: B0 A1, B1 B1, B2 C1, B3 D1, B4 E1, B5 D2,
+  # B6 E2, B7 C2, B8 E3, B9 D3, B10 C3, B11 B3, B12 A3 (B0 = pack -, B12 = pack +); A2, B2 NC.
+  # TODO: where the balance pins go on the PDB side (BMS / cell monitor), not wired here yet.
+  BATT_FWD_PDB:
+    type: Battery connector board, PDB side (Molex EXTreme Guardian HD plug, 3P+15S+3P)
+    subtype: male
+    manufacturer: Molex
+    mpn: "2195620023"
+    pinlabels: [BATT_POS, BATT_NEG, B0, B1, B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12]
+    hide_disconnected_pins: true
+    notes: "Forward pack connector, PDB side. Power pads: BATT+ (P4-P6), BATT- (P1-P3)."
+  BATT_AFT_PDB:
+    type: Battery connector board, PDB side (Molex EXTreme Guardian HD plug, 3P+15S+3P)
+    subtype: male
+    manufacturer: Molex
+    mpn: "2195620023"
+    pinlabels: [BATT_POS, BATT_NEG, B0, B1, B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12]
+    hide_disconnected_pins: true
+    notes: "Aft pack connector, PDB side. Power pads: BATT+ (P4-P6), BATT- (P1-P3)."
 
   # Forward-thrust ESC (APD 120F3, same ESC as the VTOL motors), battery input pads (+ and -).
   # It sits in the fuselage, so it is wired straight from the PDB pads with no wing split.
@@ -257,11 +259,11 @@ cables:
     ignore_in_bom: true
     notes: "Capacitor leads, short as possible"
 
-  # PDB ESC pads -> XT90 female at the wing split, one cable per VTOL motor.
+  # PDB ESC pads -> wing-root board power pads, one cable per VTOL motor.
   # 10 AWG (recommendation), same as the wing side (W_ACT_02 and W_ACT_03 in the two wing motors files).
   # Motor current is about 16 A at 6 kg thrust and about 75-80 A at full throttle (Vector Technics
   # 8020 PRO 120KV test table, 12S), so 10 AWG silicone wire is enough for a short run. Check that
-  # it fits the PDB solder pads and the XT90 solder cups.
+  # it fits the PDB solder pads and the wing-root board power pads.
   # TODO: confirm with real lengths; go to 8 AWG if the run is long or hot.
   W_PWR_05:
     wirecount: 2
@@ -306,6 +308,23 @@ cables:
     length: 0   # TODO: real length after layout analysis (PDB to forward ESC, keep it short)
     notes: "Forward ESC power, PDB to ESC"
 
+  # Battery packs -> PDB J2 (Dec 2026): one cable per pack from the battery connector board (PDB side)
+  # to the J2 studs; the two packs are in parallel at J2 (12S 2P).
+  # TODO: gauge to confirm against the real pack current (both packs together carry the full load,
+  # about 300 A peak with all four VTOL motors at full throttle); 8 AWG per pack is a starting point.
+  W_PWR_10:
+    wirecount: 2
+    gauge: 8 AWG
+    colors: [RD, BK]
+    length: 0   # TODO: real length after layout analysis (forward pack connector to PDB)
+    notes: "Forward battery connector board (PDB side) to PDB J2"
+  W_PWR_11:
+    wirecount: 2
+    gauge: 8 AWG
+    colors: [RD, BK]
+    length: 0   # TODO: real length after layout analysis (aft pack connector to PDB)
+    notes: "Aft battery connector board (PDB side) to PDB J2"
+
 connections:
 
   # Battery -> PDB: battery side not decided yet (connector, cable). TODO once chosen.
@@ -331,25 +350,33 @@ connections:
     - W_PWR_02: [1, 2]
     - UBEC5_IN: [IN_POS, IN_NEG]
 
-  # PDB ESC pads -> XT90 female at the wing split, VTOL motors 1 to 4 (ArduPilot Quad X default order:
+  # PDB ESC pads -> wing-root board power pads, VTOL motors 1 to 4 (ArduPilot Quad X default order:
   # 1 front right, 2 rear left, 3 front left, 4 rear right; the ESC1 to ESC4 pad pairs follow the motor number).
   # ESC1 to ESC4 pad pairs are assumed, so the pads are free for any other ESC later.
   # TODO: match the pad numbers to the real motor positions (and spin directions) once decided.
   - - PDB_ESC: [ESC1_POS, ESC1_NEG]
     - W_PWR_05: [1, 2]
-    - XT90_VTOL1_F: [POS, NEG]
+    - WR_R_FUS_PWR: [VBAT_F, GND_F]
   - - PDB_ESC: [ESC2_POS, ESC2_NEG]
     - W_PWR_06: [1, 2]
-    - XT90_VTOL2_F: [POS, NEG]
+    - WR_L_FUS_PWR: [VBAT_R, GND_R]
   - - PDB_ESC: [ESC3_POS, ESC3_NEG]
     - W_PWR_07: [1, 2]
-    - XT90_VTOL3_F: [POS, NEG]
+    - WR_L_FUS_PWR: [VBAT_F, GND_F]
   - - PDB_ESC: [ESC4_POS, ESC4_NEG]
     - W_PWR_08: [1, 2]
-    - XT90_VTOL4_F: [POS, NEG]
+    - WR_R_FUS_PWR: [VBAT_R, GND_R]
 
   # PDB ESC pad -> forward ESC. ESC5 pad pair is assumed (ESC1 to ESC4 are the VTOL motors,
   # ESC7 and ESC8 the BECs).
   - - PDB_ESC: [ESC5_POS, ESC5_NEG]
     - W_PWR_09: [1, 2]
     - ESC_FWD_IN: [IN_POS, IN_NEG]
+
+  # Battery packs -> PDB J2 (both packs in parallel at the studs).
+  - - BATT_FWD_PDB: [BATT_POS, BATT_NEG]
+    - W_PWR_10: [1, 2]
+    - PDB_J2BAT: [BAT_POS, BAT_NEG]
+  - - BATT_AFT_PDB: [BATT_POS, BATT_NEG]
+    - W_PWR_11: [1, 2]
+    - PDB_J2BAT: [BAT_POS, BAT_NEG]

@@ -1,0 +1,8 @@
+{
+  "autodeskProduct": "Fusion",
+  "type": "script",
+  "author": "SAGE",
+  "description": {"": "Export the SAGE top view (visible bodies, meshed) for the harness layout drawing"},
+  "supportedOS": "windows|mac",
+  "editEnabled": true
+}

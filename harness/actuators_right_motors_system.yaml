@@ -1,14 +1,14 @@
 # Right wing motors harness (work in progress)
 # Scope: the VTOL motor power chain of the right wing: VTOL motor 1 (front right, ESC 1, forward
-# boom) and VTOL motor 4 (rear right, ESC 2, aft boom). XT90 male on the wing
+# boom) and VTOL motor 4 (rear right, ESC 2, aft boom). the wing-root board power pads on the wing
 # side of the wing split, APD 120F3 ESC (battery input, motor phase and capacitor pads), Vector
 # Technics 8020 PRO 120KV motor and the ESC input capacitors. Motor numbers follow the ArduPilot
 # Quad X default.
 # Not here: the ESC signal pads (T, S, signal ground), they are in actuators_right_wing_system.yaml. The
-# fuselage side of the motor power (PDB ESC pads -> XT90 female) lives in power_system.yaml.
-# The rest of the right wing: actuators_right_wing_system.yaml (DB-25 plug, servos, LEDs, ESC signal
+# fuselage side of the motor power (PDB ESC pads -> wing-root board power pads) lives in power_system.yaml.
+# The rest of the right wing: actuators_right_wing_system.yaml (wing-root plug board, servos, LEDs, ESC signal
 # pads)
-# and actuators_right_fuselage_system.yaml (DB-25 socket, UBEC ports, Cube AUX and MAIN, CAN splitter
+# and actuators_right_fuselage_system.yaml (wing-root receptacle board, UBEC ports, Cube AUX and MAIN, CAN splitter
 # ports). The left wing is in actuators_left_*_system.yaml and the forward-thrust motor in
 # actuators_frw_system.yaml. Cable IDs (W_ACT_nn) are the same as in the old single file.
 #
@@ -17,7 +17,7 @@
 
 metadata:
   title: Actuators system, right wing motors
-  description: Right wing VTOL motors 1 and 4, XT90 (wing side), ESCs, motors, input capacitors
+  description: Right wing VTOL motors 1 and 4, wing-root board power pads, boom joint boards, ESCs, motors, input capacitors
 
 # Parts that are bought but are not connectors or cables (WireViz adds these lines to the BOM).
 additional_bom_items:
@@ -46,24 +46,47 @@ additional_bom_items:
 
 connectors:
 
-  # Wing split, wing side: one XT90 male per VTOL motor ESC. It mates with the XT90 female
-  # in power_system.yaml (XT90_VTOL{n}_F). Synthetic pin IDs; the housing is keyed, so polarity
-  # cannot be reversed.
-  # Variant: plain XT90 (no anti-spark), decided. It must match the female side. XT90 is rated for 90 A
-  # continuous: check against the real ESC peak current.
-  XT90_VTOL1_M:
-    type: XT90 male (plain)
-    subtype: male
-    manufacturer: Amass
-    notes: "VTOL motor 1 (front right) power, wing split (wing side)"
-    pinlabels: [POS, NEG]
+  # Wing root, wing side: the power pads of the wing-root board (Molex 2195620027, defined with
+  # its BOM line in actuators_right_wing_system.yaml). P1 VBAT_F / P2 GND_F feed the front-boom ESC
+  # (VTOL 1), P4 VBAT_R / P3 GND_R the rear-boom ESC (VTOL 4). 130 A per power contact.
+  # Replaces the XT90 male pair (Dec 2026).
+  WR_R_WING_PWR:
+    type: Wing-root board, wing side (Molex 2195620027), power pads only
+    pinlabels: [VBAT_F, GND_F, GND_R, VBAT_R]
+    ignore_in_bom: true
 
-  XT90_VTOL4_M:
-    type: XT90 male (plain)
+  # Boom joints (Dec 2026): Molex EXTreme Guardian HD, 3 power + 15 signal, on a small PCB per side
+  # (PCBs/Front Boom, PCBs/Rear Boom). ESC / wing side = receptacle 2195640013 (female), motor / boom
+  # side = plug 2195620013 (male). Power pins P1-P3 = phases A/B/C (130 A per contact). The LED and
+  # servo pads are wired in actuators_right_wing_system.yaml (FB_/RB_R_*_SIG).
+  FB_R_ESC:
+    type: Front-boom board, wing side (Molex EXTreme Guardian HD receptacle, 3P+15S)
+    subtype: female
+    manufacturer: Molex
+    mpn: "2195640013"
+    pinlabels: [PH_A, PH_B, PH_C, LED_5V, LED_SIG, LED_GND]
+    notes: "Front boom joint, wing / ESC side (VTOL 1)"
+  FB_R_MOT:
+    type: Front-boom board, boom side (Molex EXTreme Guardian HD plug, 3P+15S)
     subtype: male
-    manufacturer: Amass
-    notes: "VTOL motor 4 (rear right) power, wing split (wing side)"
-    pinlabels: [POS, NEG]
+    manufacturer: Molex
+    mpn: "2195620013"
+    pinlabels: [PH_A, PH_B, PH_C, LED_5V, LED_SIG, LED_GND]
+    notes: "Front boom joint, motor side (VTOL 1)"
+  RB_R_ESC:
+    type: Rear-boom board, wing side (Molex EXTreme Guardian HD receptacle, 3P+15S)
+    subtype: female
+    manufacturer: Molex
+    mpn: "2195640013"
+    pinlabels: [PH_A, PH_B, PH_C, LED_5V, LED_SIG, LED_GND, SV_PWR, SV_GND, SV_CANH, SV_CANL]
+    notes: "Rear boom joint, wing / ESC side (VTOL 4, servo R2)"
+  RB_R_MOT:
+    type: Rear-boom board, boom side (Molex EXTreme Guardian HD plug, 3P+15S)
+    subtype: male
+    manufacturer: Molex
+    mpn: "2195620013"
+    pinlabels: [PH_A, PH_B, PH_C, LED_5V, LED_SIG, LED_GND, SV_PWR, SV_GND, SV_CANH, SV_CANL]
+    notes: "Rear boom joint, motor side (VTOL 4, servo R2)"
 
   # ESC: APD 120F3 (120 A rating), one per VTOL motor. All its connections are solder pads, so
   # there is nothing to buy on the ESC side; the harness wires are soldered straight to the pads.
@@ -172,11 +195,11 @@ connectors:
 
 cables:
 
-  # XT90 male at the wing split -> ESC battery input, one cable per VTOL motor.
+  # Wing-root board power pads -> ESC battery input, one cable per VTOL motor.
   # 10 AWG (recommendation). Motor current is about 16 A at 6 kg thrust and about 75-80 A at full
   # throttle (Vector Technics 8020 PRO 120KV test table, 12S, 30-32 inch props); battery-side
-  # current is about the same. 10 AWG silicone wire handles that over a short run and fits the XT90
-  # solder cup. APD says to keep the ESC input wires short (long wires cause voltage spikes
+  # current is about the same. 10 AWG silicone wire handles that over a short run and fits the wing-root
+  # board power pad. APD says to keep the ESC input wires short (long wires cause voltage spikes
   # when the motor brakes); see the capacitor note on the ESC connectors.
   # TODO: confirm with real lengths; go to 8 AWG if the run is long or hot.
   W_ACT_01:
@@ -184,13 +207,13 @@ cables:
     gauge: 10 AWG
     colors: [RD, BK]
     length: 0   # TODO: real length after layout analysis (wing split to ESC)
-    notes: "VTOL motor 1 (front right) power, wing split to ESC"
+    notes: "VTOL motor 1 (front right) power, wing-root board to ESC"
   W_ACT_04:
     wirecount: 2
     gauge: 10 AWG
     colors: [RD, BK]
     length: 0   # TODO: real length after layout analysis (wing split to ESC)
-    notes: "VTOL motor 4 (rear right) power, wing split to ESC"
+    notes: "VTOL motor 4 (rear right) power, wing-root board to ESC"
 
   # ESC motor phase pads -> motor. These are the motor's own leads, so they stay out of the BOM.
   # Gauge and colors are not in the listing; leave the gauge open until the motor is checked.
@@ -203,13 +226,13 @@ cables:
     colors: [YE, GN, BU]
     length: 0   # TODO: real length (motor leads, as short as possible)
     ignore_in_bom: true
-    notes: "VTOL motor 1 (front right) phase leads"
+    notes: "VTOL motor 1 ESC phase pads to the front-boom board (wing side)"
   W_ACT_08:
     wirecount: 3
     colors: [YE, GN, BU]
     length: 0   # TODO: real length (motor leads, as short as possible)
     ignore_in_bom: true
-    notes: "VTOL motor 4 (rear right) phase leads"
+    notes: "VTOL motor 4 ESC phase pads to the rear-boom board (wing side)"
 
   # ---- ESC input capacitors: direct capacitor legs soldered to the ESC pads ----------------
   # These are not real cables: the capacitor's own legs go straight onto the exposed copper of the
@@ -242,26 +265,41 @@ cables:
     ignore_in_bom: true
     notes: "Direct capacitor legs soldered: VTOL motor 4 (rear right) ESC, capacitor 2 of 2"
 
+  # Motor side of the boom joints (Dec 2026): the motor's own phase leads, soldered to the boom
+  # board (motor side). Not a bought cable, so not in the BOM.
+  W_ACT_65:
+    wirecount: 3
+    colors: [YE, GN, BU]
+    length: 0   # TODO: trim length on assembly (motor leads to front-boom board)
+    ignore_in_bom: true
+    notes: "VTOL motor 1 own phase leads to the front-boom board (motor side)"
+  W_ACT_66:
+    wirecount: 3
+    colors: [YE, GN, BU]
+    length: 0   # TODO: trim length on assembly (motor leads to rear-boom board)
+    ignore_in_bom: true
+    notes: "VTOL motor 4 own phase leads to the rear-boom board (motor side)"
+
 connections:
 
-  # XT90 male at the wing split -> ESC input, VTOL motors 1 and 4 (right wing).
+  # Wing-root board power pads -> ESC input, VTOL motors 1 and 4 (right wing).
   # Motor numbers follow the ArduPilot QuadPlane Quad X default: 1 front right (CCW), 2 rear left (CCW),
   # 3 front left (CW), 4 rear right (CW); left wing = motors 3 and 2, right wing = motors 1 and 4.
   # TODO: check the spin direction on the real build (swap two phase wires to reverse a motor).
-  - - XT90_VTOL1_M: [POS, NEG]
+  - - WR_R_WING_PWR: [VBAT_F, GND_F]
     - W_ACT_01: [1, 2]
     - ESC_VTOL1_IN: [IN_POS, IN_NEG]
-  - - XT90_VTOL4_M: [POS, NEG]
+  - - WR_R_WING_PWR: [VBAT_R, GND_R]
     - W_ACT_04: [1, 2]
     - ESC_VTOL4_IN: [IN_POS, IN_NEG]
 
   # ESC motor phase pads -> motor, VTOL motors 1 and 4.
   - - ESC_VTOL1_PH: [PH_A, PH_B, PH_C]
     - W_ACT_05: [1, 2, 3]
-    - MOT_VTOL1: [PH_A, PH_B, PH_C]
+    - FB_R_ESC: [PH_A, PH_B, PH_C]
   - - ESC_VTOL4_PH: [PH_A, PH_B, PH_C]
     - W_ACT_08: [1, 2, 3]
-    - MOT_VTOL4: [PH_A, PH_B, PH_C]
+    - RB_R_ESC: [PH_A, PH_B, PH_C]
 
   # ==== ESC input capacitors (2 per ESC, from the ESC box) ==================================
   # Both capacitors of an ESC sit on the same pad pair (in parallel). The capacitor legs are
@@ -278,3 +316,18 @@ connections:
   - - CAP_VTOL4_B: [CAP_POS, CAP_NEG]
     - W_ACT_39: [1, 2]
     - ESC_VTOL4_CAP: [CAP_POS, CAP_NEG]
+
+  # Boom joints (Dec 2026): the two halves mate (same pin map on both boards).
+  - - FB_R_ESC: [1, 2, 3, 4, 5, 6]
+    - -->
+    - FB_R_MOT: [1, 2, 3, 4, 5, 6]
+  - - RB_R_ESC: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    - -->
+    - RB_R_MOT: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  # Motor side: motor phase leads -> boom board (motor side).
+  - - MOT_VTOL1: [PH_A, PH_B, PH_C]
+    - W_ACT_65: [1, 2, 3]
+    - FB_R_MOT: [PH_A, PH_B, PH_C]
+  - - MOT_VTOL4: [PH_A, PH_B, PH_C]
+    - W_ACT_66: [1, 2, 3]
+    - RB_R_MOT: [PH_A, PH_B, PH_C]

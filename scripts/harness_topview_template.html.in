@@ -61,6 +61,13 @@ svg#v.drag{cursor:grabbing}
 #card table{width:100%;border-collapse:collapse;font-size:12px}
 #card td{padding:3px 0;vertical-align:top}
 #card td.k{color:var(--muted);width:92px}
+.board{fill:#1f6b45;fill-opacity:.18;stroke:#1f6b45;stroke-width:1.2;stroke-dasharray:4 2;vector-effect:non-scaling-stroke;cursor:pointer}
+.board:hover{fill-opacity:.35}
+#card.wide{width:620px;max-height:calc(100% - 120px);overflow:auto}
+#card .pt td{padding:3px 6px 3px 0;border-top:1px solid #eef0f4}
+#card .pt th{text-align:left;font-size:11px;color:var(--muted);font-weight:600;padding:0 6px 4px 0}
+#card .pt .w{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;border:1px solid #0003;vertical-align:0}
+#card .pt .nc{color:#b0b6c2}
 #card .note{color:var(--muted);font-size:11.5px;margin-top:6px}
 .foot{padding:10px 20px;color:var(--muted);font-size:11px;border-top:1px solid var(--line)}
 
@@ -113,7 +120,7 @@ svg#v.drag{cursor:grabbing}
 <aside>
   <div class="brand">
     <h1>SAGE · Harness routing</h1>
-    <div class="sub">Top view from SAGE_Master (Fusion) · 1:1 vector, mm · nose up</div>
+    <div class="sub">Top view from SAGE_Master_V2 (Fusion) · 1:1 vector, mm · nose up</div>
   </div>
   <div class="sec">
     <h2>Systems</h2>
@@ -220,11 +227,17 @@ const C = DATA.cables.map((c, i) => {
 const gDev = $("gDev"), gLbl = $("gLbl");
 const DEV = DATA.dev, devEls = {};
 const used = new Set(); C.forEach(c => { used.add(c.da); used.add(c.db); });
+const devTip = (k, e) => { const d = DEV[k], g = DATA.grp[k]; showTip(`<b>${g ? DATA.groups[g].n : (d.n || k)}</b><br>${g ? `<span class="k">${DATA.groups[g].sides.find(x => x[0] === k)[1]} · click for the pin table</span><br>` : ""}<span class="k">${d.cad ? "In CAD" : "Not in CAD yet – position proposed"}</span><br><span class="k">X ${d.x} · Y ${d.y} mm</span>`, e); };
+(DATA.boards || []).forEach(b => {   // Molex connector boards: drawn to size, cables land on their own slots
+  const r = el("rect", {x: Math.min(b.y0, b.y1), y: b.x0, width: Math.abs(b.y1 - b.y0), height: b.x1 - b.x0, rx: 2, class: "board"}, gDev);
+  r.addEventListener("click", e => { e.stopPropagation(); hideTip(); select({dev: b.dev}); });
+  r.addEventListener("mouseenter", e => devTip(b.dev, e)); r.addEventListener("mousemove", moveTip); r.addEventListener("mouseleave", () => hideTip());
+});
 for (const k in DEV) {
   const d = DEV[k]; if (!used.has(k)) continue;
   const m = el("circle", {cx: d.y, cy: d.x, r: 4, class: "dev" + (d.cad ? "" : " est")}, gDev);
-  m.addEventListener("click", e => { e.stopPropagation(); select({dev: k}); });
-  m.addEventListener("mouseenter", e => { showTip(`<b>${d.n || k}</b><br><span class="k">${d.cad ? "In CAD" : "Not in CAD yet – position proposed"}</span><br><span class="k">X ${d.x} · Y ${d.y} mm</span>`, e); });
+  m.addEventListener("click", e => { e.stopPropagation(); hideTip(); select({dev: k}); });
+  m.addEventListener("mouseenter", e => devTip(k, e));
   m.addEventListener("mousemove", moveTip); m.addEventListener("mouseleave", () => hideTip());
   devEls[k] = m;
   if (d.n) {
@@ -234,8 +247,8 @@ for (const k in DEV) {
     t.textContent = d.n + (d.cad ? "" : " *");
   }
 }
-[["NOSE AVIONICS BAY", -700, 0, .22], ["PAYLOAD BAY", 160, 0, .22], ["AFT BAY", 740, 0, .5], ["WING SPLIT  Y 500", -40, 500, .35], ["WING SPLIT  Y 500", -40, -500, .35],
- ["FRONT BOOM JOINT", -74, 1040, .45], ["REAR BOOM JOINT", 524, 1040, .45], ["FRONT BOOM JOINT", -74, -1040, .45], ["REAR BOOM JOINT", 524, -1040, .45]]
+[["NOSE AVIONICS BAY", -700, 0, .22], ["PAYLOAD BAY", 160, 0, .22], ["AFT BAY", 740, 0, .5], ["WING ROOT  Y 500", -40, 500, .35], ["WING ROOT  Y 500", -40, -500, .35],
+ ["FRONT BOOM JOINT", -80, 1040, .45], ["REAR BOOM JOINT", 530, 1040, .45], ["FRONT BOOM JOINT", -80, -1040, .45], ["REAR BOOM JOINT", 530, -1040, .45]]
  .forEach(([s, x, y, mn]) => { const t = el("text", {x: y, y: x, class: "lbl zone", "text-anchor": "middle", "data-min": mn, "data-zone": 1}, gLbl); t.textContent = s; });
 
 /* ---------- view / zoom (uniform: preserveAspectRatio meet, single scale) ---------- */
@@ -265,8 +278,8 @@ function apply() {
 function fit(x0, x1, y0, y1) { const p = 0.06; const w = (y1 - y0), h = (x1 - x0); vb = {x: y0 - w*p, y: x0 - h*p, w: w*(1+2*p), h: h*(1+2*p)}; aspect(); apply(); }
 function aspect() { const r = svg.getBoundingClientRect(); if (r.width < 20 || r.height < 20) return; const ar = r.width / r.height; const cx = vb.x + vb.w/2, cy = vb.y + vb.h/2;
   if (vb.w / vb.h < ar) vb.w = vb.h * ar; else vb.h = vb.w / ar; vb.x = cx - vb.w/2; vb.y = cy - vb.h/2; }
-const VIEWS = {all: [-1080, 2280, -2180, 2180], fus: [-930, 1110, -560, 560], nose: [-830, -80, -400, 400], aft: [400, 760, -200, 200],
-  rwing: [-720, 1060, 300, 2150], root: [20, 340, 220, 600], tail: [1450, 2260, 650, 1480]};
+const VIEWS = {all: [-1080, 2280, -2180, 2180], fus: [-860, 1080, -520, 520], nose: [-820, -160, -360, 360], aft: [480, 1040, -220, 220],
+  rwing: [-720, 1100, 250, 2050], root: [0, 360, 220, 620], tail: [1450, 2260, 650, 1480]};
 document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { fit(...VIEWS[b.dataset.view]);
   document.querySelectorAll("[data-view]").forEach(x => x.classList.toggle("primary", x === b)); });
 function zoomAt(f, px, py) { const r = svg.getBoundingClientRect(); if (r.width < 20) return; const s = Math.min(r.width / vb.w, r.height / vb.h);
@@ -277,7 +290,7 @@ svg.addEventListener("wheel", e => { e.preventDefault(); zoomAt(Math.exp(-e.delt
 $("zin").onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(1.5, r.left + r.width/2, r.top + r.height/2); };
 $("zout").onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(1/1.5, r.left + r.width/2, r.top + r.height/2); };
 let drag = null, moved = false;
-svg.addEventListener("pointerdown", e => { drag = {x: e.clientX, y: e.clientY, vb: {...vb}}; moved = false; });
+svg.addEventListener("pointerdown", e => { hideTip(); drag = {x: e.clientX, y: e.clientY, vb: {...vb}}; moved = false; });
 window.addEventListener("pointermove", e => {
   const r = svg.getBoundingClientRect(), s = Math.min(r.width / vb.w, r.height / vb.h);
   const ox = (r.width - vb.w * s) / 2, oy = (r.height - vb.h * s) / 2;
@@ -285,7 +298,11 @@ window.addEventListener("pointermove", e => {
   if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) { moved = true; svg.classList.add("drag"); }
   vb.x = drag.vb.x - dx / s; vb.y = drag.vb.y - dy / s; apply(); });
 window.addEventListener("pointerup", () => { drag = null; svg.classList.remove("drag"); });
-svg.addEventListener("click", () => { if (!moved) select(null); });
+svg.addEventListener("click", () => { hideTip(); if (!moved) select(null); });
+// the hovered path is re-appended when highlighted, which can swallow its mouseleave: hide the tip
+// whenever the pointer is over anything that is not a cable, device or board
+svg.addEventListener("mousemove", e => { if (!e.target.closest?.(".hit, .dev, .board")) hideTip(); });
+svg.addEventListener("mouseleave", () => hideTip());
 window.addEventListener("resize", () => { aspect(); apply(); });
 window.addEventListener("keydown", e => { if (e.key === "Escape") select(null); });
 
@@ -311,6 +328,7 @@ function select(s) {
   SEL = s; for (const k in devEls) devEls[k].classList.remove("on");
   document.querySelectorAll(".row").forEach(r => r.classList.remove("sel"));
   const card = $("card");
+  card.classList.remove("wide");
   if (!s) { dim(null); card.style.display = "none"; return; }
   if (s.cable) {
     const c = s.cable; dim(new Set([c.i])); devEls[c.da]?.classList.add("on"); devEls[c.db]?.classList.add("on");
@@ -321,16 +339,29 @@ function select(s) {
       <tr><td class="k">To</td><td>${c.b}<br><span style="color:#6b7385">${DEV[c.db]?.n || c.db}</span></td></tr>
       <tr><td class="k">Gauge · wires</td><td>${c.g || "—"} · ${c.n || "?"}</td></tr><tr><td class="k">Length</td><td>${fmtL(c)}</td></tr></table>
       <div class="note">${c.note || ""}</div>`;
+  } else if (DATA.grp[s.dev]) {
+    const G = DATA.groups[DATA.grp[s.dev]], mem = G.sides.map(x => x[0]).filter(Boolean);
+    const set = new Set(C.filter(c => mem.includes(c.da) || mem.includes(c.db)).map(c => c.i)); dim(set);
+    mem.forEach(m => devEls[m]?.classList.add("on"));
+    const WC = {RD:"#d8342c",BK:"#26292f",YE:"#f0c419",GN:"#2f9e4f",BU:"#2b6fd6",WH:"#ffffff",OG:"#f08a24",GY:"#9aa1ae"};
+    const cell = es => es.length ? es.map(e => `<div><span class="w" style="background:${WC[e.w] || "#ccc"}"></span><b style="cursor:pointer" onclick="selectCable('${e.c}')">${e.c.replace(/^W_/, "")}</b> → ${e.to}</div>`).join("") : `<span class="nc">—</span>`;
+    const body = G.rows.map(r => `<tr><td><b>${r.p === "NC" ? "not connected" : r.p}</b><br><span class="nc">${r.pos}</span></td>${r.e.map(es => `<td>${cell(es)}</td>`).join("")}</tr>`).join("");
+    card.classList.add("wide");
+    card.innerHTML = `<h3>${G.n}<span class="x" onclick="select(null)">✕</span></h3>
+      <div class="note" style="margin:0 0 8px">${DEV[s.dev].cad ? "Position from the bay receptacle in SAGE_Master_V2" : "Not in the CAD yet – proposed position"} · ${set.size} cables · ${G.used} of ${G.rows.length} pin groups wired. Pin names are the board net names; contacts from the KiCad boards.</div>
+      <table class="pt"><tr><th>Pin · contact</th>${G.sides.map(x => `<th>${x[1]}</th>`).join("")}</tr>${body}</table>`;
+    card.style.display = "block"; return;
   } else {
     const k = s.dev, set = new Set(C.filter(c => c.da === k || c.db === k).map(c => c.i)); dim(set); devEls[k]?.classList.add("on");
     const rows = C.filter(c => set.has(c.i)).map(c => `<tr><td class="k" style="color:${DATA.sys[c.s].c};font-weight:600">${c.id}</td><td>${c.da === k ? c.b : c.a}</td></tr>`).join("");
     card.innerHTML = `<h3>${DEV[k].n || k}<span class="x" onclick="select(null)">✕</span></h3>
-      <div class="note" style="margin:0 0 8px">${DEV[k].cad ? "Position from SAGE_Master" : "Not in the CAD yet – proposed position"} · X ${DEV[k].x}, Y ${DEV[k].y} mm · ${set.size} cables</div>
+      <div class="note" style="margin:0 0 8px">${DEV[k].cad ? "Position from SAGE_Master_V2" : "Not in the CAD yet – proposed position"} · X ${DEV[k].x}, Y ${DEV[k].y} mm · ${set.size} cables</div>
       <table>${rows}</table>`;
   }
   card.style.display = "block";
 }
 window.select = select;
+window.selectCable = id => { const c = C.find(c => c.id === id); if (c) select({cable: c}); };
 
 /* ---------- sidebar ---------- */
 const chips = $("chips"), sysOn = {};
@@ -364,7 +395,7 @@ function renderList(q) {
     L.appendChild(r); });
 }
 $("search").oninput = () => renderList($("search").value.trim().toLowerCase());
-$("foot").innerHTML = `Built ${DATA.built} from sagewire/harness/*.yaml and SAGE_Master. * = device not in the CAD yet (position proposed).<br>Cut length ≈ route × 1.15 + 100 mm.`;
+$("foot").innerHTML = `Built ${DATA.built} from sagewire/harness/*.yaml and SAGE_Master_V2. Molex wing-root, boom and battery boards (Dec 2026); the old DB-25 / XT90 / M8 / bullet connectors are hidden. * = device not in the CAD yet (position proposed).<br>Cut length ≈ route × 1.15 + 100 mm.`;
 
 /* ---------- export ---------- */
 $("dl").onclick = () => { const c = svg.cloneNode(true); const st = document.createElement("style");

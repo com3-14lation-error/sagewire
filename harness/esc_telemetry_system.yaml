@@ -1,0 +1,129 @@
+# ESC telemetry harness (work in progress)
+# Scope: the serial telemetry output (T pad) of the five APD 120F3 ESCs, joined into one line on the
+# Cube Orange+ GPS1 RX pin (UART, SERIAL3 in ArduPilot). User decision, 20 Nov 2026: telemetry on
+# the T pads instead of bidirectional DShot.
+#   - VTOL ESCs (wings): T pad -> wing cable (W_ACT_17, 18, 26, 27, already wired) -> wing-root MF_TLM / MR_TLM pin.
+#     From the fuselage side of each wing-root board one wire per ESC goes to the splice (W_TLM_01 to 04).
+#   - Forward ESC (fuselage): T pad -> splice (W_TLM_05).
+#   - Splice -> Cube GPS1 RX (W_TLM_06): one wire.
+# Why one line works: ArduPilot requests telemetry from one ESC at a time (DShot telemetry request)
+# and reads the reply on the serial RX, so the ESC outputs share the line (ArduPilot ESC telemetry
+# page: connect all ESC telemetry wires to a single serial port RX pin). Ground reference: the
+# signal ground already runs with every ESC signal pair (W_ACT_52 to 56), so no extra ground here.
+# ArduPilot setup (TODO, to confirm on the bench): DShot on the ESC outputs, SERIAL3_PROTOCOL = 16
+# (ESC telemetry); an ArduPilot forum report with APD F3 ESCs on a Cube Orange+ also used
+# SERIAL3_OPTIONS = 16, which APD confirmed.
+# TODO: bench-test the joined line with all five ESCs (one forum report saw the logic level drift
+# with several ESCs on one line). If it does, add a pull-up or a diode per ESC (decision open).
+# GPS1 is free: the GNSS is on CAN1, and the GPS1 I2C pins stay empty (the airspeed sensor is on I2C2).
+#
+# Cable lengths are 0 for now (placeholder). Real lengths come after the layout analysis.
+
+metadata:
+  title: ESC telemetry system
+  description: APD 120F3 ESC telemetry (T pads) joined into one line on the Cube Orange+ GPS1 RX (SERIAL3)
+
+connectors:
+
+  # Fuselage side of the two wing-root boards, telemetry pins only. The boards are BOM lines in
+  # actuators_left_fuselage_system.yaml and actuators_right_fuselage_system.yaml, so not here.
+  WR_L_FUS_TLM:
+    type: Wing-root board, fuselage side (Molex 2195640027), telemetry pads only
+    subtype: female
+    notes: "Left wing split, fuselage side (defined in actuators_left_fuselage_system.yaml). MF = VTOL 3 (front), MR = VTOL 2 (rear)."
+    pinlabels: [MF_TLM, MR_TLM]
+    ignore_in_bom: true
+
+  WR_R_FUS_TLM:
+    type: Wing-root board, fuselage side (Molex 2195640027), telemetry pads only
+    subtype: female
+    notes: "Right wing split, fuselage side (defined in actuators_right_fuselage_system.yaml). MF = VTOL 1 (front), MR = VTOL 4 (rear)."
+    pinlabels: [MF_TLM, MR_TLM]
+    ignore_in_bom: true
+
+  # Forward ESC T pad (the S and GND pads are in actuators_frw_system.yaml).
+  ESC_FWD_TLM:
+    type: Solder pads
+    notes: "Forward ESC telemetry pad T (serial out)."
+    pinlabels: [T]
+    ignore_in_bom: true
+
+  # The five T wires and the wire to the Cube are soldered together and covered with heat shrink,
+  # close to the Cube. TODO: or a small 6-way terminal board, if the splice is to be serviceable.
+  TLM_SPLICE:
+    type: Solder splice with heat shrink
+    notes: "Joins the five ESC T wires into the one wire to the Cube GPS1 RX. Place near the Cube."
+    pinlabels: [T]
+    ignore_in_bom: true
+
+  # Cube Orange+ GPS1 port, 6-pin: 1 VCC 5 V, 2 TX (out), 3 RX (in), 4 SCL, 5 SDA, 6 GND. Only RX is
+  # wired. TODO: confirm the GPS1 header on the ADS-B carrier.
+  FC_GPS1:
+    type: JST GH 6-pin plug housing
+    subtype: female
+    manufacturer: JST
+    mpn: GHR-06V-S
+    notes: "Cube Orange+ GPS1 (SERIAL3). Only RX (pin 3) is wired: the joined ESC telemetry line."
+    pinlabels: [VCC, TX, RX, SCL, SDA, GND]
+    hide_disconnected_pins: true
+
+cables:
+
+  # One 26 AWG wire per ESC (signal only, a few mA). Yellow, as the T conductor in the wing cables.
+  W_TLM_01:
+    wirecount: 1
+    gauge: 26 AWG
+    colors: [YE]
+    length: 0   # TODO: real length after layout analysis
+    notes: "Left wing-root board MF_TLM (VTOL 3 telemetry) to the telemetry splice"
+  W_TLM_02:
+    wirecount: 1
+    gauge: 26 AWG
+    colors: [YE]
+    length: 0   # TODO: real length after layout analysis
+    notes: "Left wing-root board MR_TLM (VTOL 2 telemetry) to the telemetry splice"
+  W_TLM_03:
+    wirecount: 1
+    gauge: 26 AWG
+    colors: [YE]
+    length: 0   # TODO: real length after layout analysis
+    notes: "Right wing-root board MF_TLM (VTOL 1 telemetry) to the telemetry splice"
+  W_TLM_04:
+    wirecount: 1
+    gauge: 26 AWG
+    colors: [YE]
+    length: 0   # TODO: real length after layout analysis
+    notes: "Right wing-root board MR_TLM (VTOL 4 telemetry) to the telemetry splice"
+  W_TLM_05:
+    wirecount: 1
+    gauge: 26 AWG
+    colors: [YE]
+    length: 0   # TODO: real length after layout analysis
+    notes: "Forward ESC T pad (pusher telemetry) to the telemetry splice"
+  W_TLM_06:
+    wirecount: 1
+    gauge: 26 AWG
+    colors: [YE]
+    length: 0   # TODO: real length after layout analysis (short, splice next to the Cube)
+    notes: "Telemetry splice to the Cube GPS1 RX (joined ESC telemetry line)"
+
+connections:
+
+  - - WR_L_FUS_TLM: [MF_TLM]
+    - W_TLM_01: [1]
+    - TLM_SPLICE: [T]
+  - - WR_L_FUS_TLM: [MR_TLM]
+    - W_TLM_02: [1]
+    - TLM_SPLICE: [T]
+  - - WR_R_FUS_TLM: [MF_TLM]
+    - W_TLM_03: [1]
+    - TLM_SPLICE: [T]
+  - - WR_R_FUS_TLM: [MR_TLM]
+    - W_TLM_04: [1]
+    - TLM_SPLICE: [T]
+  - - ESC_FWD_TLM: [T]
+    - W_TLM_05: [1]
+    - TLM_SPLICE: [T]
+  - - TLM_SPLICE: [T]
+    - W_TLM_06: [1]
+    - FC_GPS1: [RX]

@@ -4,8 +4,8 @@
 # ESC battery input is wired to the PDB in power_system.yaml (ESC_FWD_IN). There is no wing split.
 # The wing actuators were split out of this file, three files per wing: the left wing (VTOL motors 3
 # and 2, servos, LEDs) is in actuators_left_motors_system.yaml (power chain, ESCs, motors),
-# actuators_left_wing_system.yaml (wing side of the DB-25, servos, LEDs, ESC signal pads) and
-# actuators_left_fuselage_system.yaml (fuselage side of the DB-25, UBEC ports, Cube AUX and MAIN, CAN
+# actuators_left_wing_system.yaml (wing side of the wing-root connector, servos, LEDs, ESC signal pads) and
+# actuators_left_fuselage_system.yaml (fuselage side of the wing-root connector, UBEC ports, Cube AUX and MAIN, CAN
 # splitter ports); the right wing (VTOL motors 1 and 4) has the same three files with right in the
 # name. Cable IDs (W_ACT_nn) are unchanged.
 #
@@ -59,8 +59,7 @@ connectors:
   # specification table, see additional_bom_items above).
   # TODO: decide the extra capacitors for the battery lead length.
   # Signal pads (top to bottom: T, S, -). T = telemetry out (serial), S = signal in (DShot), - = signal
-  # ground. Bidirectional DShot is used, so the T pad stays unwired: eRPM and the telemetry data come
-  # back on S.
+  # ground. The T pad is wired to the shared ESC telemetry line (W_TLM_05 in esc_telemetry_system.yaml).
   ESC_FWD_SIG:
     type: Solder pads
     notes: "Forward ESC signal pads: T telemetry out, S signal in, GND signal ground"
@@ -118,12 +117,12 @@ connectors:
   # ESCs have no BEC output and the Cube servo rail must not be fed from here.
   # Plug housing: Molex KK 254 3-pin (DuPont). TODO: orient each plug so signal is on the
   # signal row (bottom row in the Cube pin picture).
-  # ESC telemetry: Bidirectional DShot will be used. The single signal wire carries the throttle
-  # command to the ESC and reports back the eRPM and the telemetry data on the same wire, so the ESC
-  # T wire is not wired and no extra serial port on the Cube is needed. Bidirectional DShot needs
-  # DShot-capable timers (AUX OUT on the FMU) and an ESC firmware that supports it.
-  # Confirmed by the APD 120F3[X]v2 specification table: bidirectional DShot YES, DShot frequency
-  # auto-detected (150, 300 or 600 kbit/s), PWM 50 to 499 Hz.
+  # ESC telemetry (changed 20 Nov 2026): serial telemetry on the ESC T pad. The T wires of all five
+  # ESCs are joined into one wire on the Cube GPS1 RX pin (SERIAL3), see esc_telemetry_system.yaml.
+  # ArduPilot polls one ESC at a time over DShot, so the outputs can share the line. The signal must
+  # be DShot (AUX OUT on the FMU is DShot-capable). This wire still carries signal and ground only.
+  # Confirmed by the APD 120F3[X]v2 specification table: DShot frequency auto-detected (150, 300 or
+  # 600 kbit/s), PWM 50 to 499 Hz.
   FC_AUX5:
     type: Molex KK 254 3-pin housing (DuPont)
     manufacturer: Molex
@@ -147,7 +146,7 @@ cables:
 
   # Cube AUX OUT -> ESC signal and signal ground, one cable per motor: two wires, signal white and
   # ground black, twisted together all the way (APD: twist the signal with its ground). Four go to
-  # the fuselage DB-25 and continue through the wing cable (AUX 1 to 4, in the wing fuselage files); the
+  # the fuselage wing-root connector and continue through the wing cable (AUX 1 to 4, in the wing fuselage files); the
   # fifth, here, goes straight to the forward ESC. 26 AWG matches the wing side and fits DuPont
   # contacts (typically 22 to 28 AWG).
   # This run is short (inside the fuselage), so DShot margin is less of a worry than for the wing
@@ -190,7 +189,7 @@ connections:
     - MOT_FWD: [PH_A, PH_B, PH_C]
 
   # Forward-thrust motor: Cube AUX 5 straight to the forward ESC signal pads (no wing split). The
-  # telemetry pad (T) is not wired: bidirectional DShot reports eRPM and telemetry on the signal wire.
+  # telemetry pad (T) is wired in esc_telemetry_system.yaml (W_TLM_05).
   -
     - FC_AUX5: [S, GND]
     - W_ACT_56: [1, 2]

@@ -1,14 +1,14 @@
 # Left wing, wing side harness (work in progress)
-# Scope: the wing side of the left wing split: DB-25 plug, the two servos (Zeus Z1500-12V, M5
+# Scope: the wing side of the left wing split: wing-root plug board, the two servos (Zeus Z1500-12V, M5
 # plugs), the
 # three LEDs (StrobeIT at the motor tips, StrobeIT-Pro at the wingtip) and the two ESC signal pads
-# (T, S, signal ground). Everything on the wing side of the DB-25.
-# The fuselage side of the same DB-25 (socket, UBEC ports, Cube AUX and MAIN outputs, CAN splitter
+# (T, S, signal ground). Everything on the wing side of the wing-root connector.
+# The fuselage side of the same wing-root connector (socket, UBEC ports, Cube AUX and MAIN outputs, CAN splitter
 # ports) is in actuators_left_fuselage_system.yaml; the ESC power, motors and capacitors in
 # actuators_left_motors_system.yaml. The right wing is in actuators_right_*_system.yaml and the
-# forward-thrust motor in actuators_frw_system.yaml. The DB-25 socket and plug are in different files,
+# forward-thrust motor in actuators_frw_system.yaml. The wing-root connector socket and plug are in different files,
 # so the mating arrow between them is not drawn (the pin map is the same on both sides).
-# ESC telemetry: bidirectional DShot on the signal wire, so the T pad is not wired.
+# ESC telemetry: serial on the T pad, carried through the wing-root connector (ESCn_T pins) to esc_telemetry_system.yaml.
 # Cable IDs (W_ACT_nn) are the same as in the old single file.
 #
 # Cable lengths are 0 for now (placeholder). Real lengths come after the layout analysis.
@@ -16,7 +16,7 @@
 
 metadata:
   title: Actuators system, left wing, wing side
-  description: Left wing split (DB-25 plug), servos, LEDs, ESC signal pads
+  description: Left wing root (Molex wing-root board, wing side), servos, LEDs, ESC signal pads
 
 # Parts that are bought but are not connectors or cables (WireViz adds these lines to the BOM).
 additional_bom_items:
@@ -43,14 +43,14 @@ additional_bom_items:
     manufacturer: Teravolt
     mpn: StrobeIT-Pro
 
-  # Wing split: the DB-25 plug is a BOM line (connector list below), the socket is in the fuselage file.
-  # TODO: the DB-25 pair is not fixed yet (model, shell, contacts, hood), see the DB-25 TODOs.
+  # Wing split: the wing-root plug board is a BOM line (connector list below), the socket is in the fuselage file.
+  # TODO: the wing-root connector pair is not fixed yet (model, shell, contacts, hood), see the wing-root connector TODOs.
 
 connectors:
 
   # Signal pads (three small pads, top to bottom: T, S, -).
-  # T = ESC telemetry output (serial), S = signal input (DShot), - = signal ground. Bidirectional
-  # DShot is used, so the T pad stays unwired: eRPM and the telemetry data come back on S.
+  # T = ESC telemetry output (serial), S = signal input (DShot), - = signal ground. The T pad is wired:
+  # its telemetry goes through the wing-root connector to the Cube GPS1 RX (see esc_telemetry_system.yaml).
   ESC_VTOL2_SIG:
     type: Solder pads
     notes: "VTOL motor 2 (rear left) ESC signal pads: T telemetry out, S signal in, GND signal ground"
@@ -63,45 +63,52 @@ connectors:
     pinlabels: [T, S, SIG_GND]
     ignore_in_bom: true
 
-  # ==== Wing side: DB-25 plug and wing consumers =======================================
-  # The left wing carries 2 servos (DroneCAN), 3 LEDs (PWM) and 2 ESC signal links (T, S, GND).
-  # Wired with NO SHARING (user decision for now): per servo 12 V and GND, per LED 5 V, signal and
-  # GND, per ESC T, S and its own signal GND, and a separate CAN pair per servo. That is 23 pins per
-  # wing; pins 24 and 25 are spare. The pin current rating is above what the loads need, including
-  # the servos (user check).
-  #
-  # TODO: the DB-25 pin map below is PROVISIONAL on purpose. Freeze it in a later pass, in all the
-  # DB-25 files
-  # together (the pin map is identical on both wings, so the harnesses mirror).
-  # Provisional DB-25 pin map (identical on both wings):
-  #   1-4   servo 1: V+, GND, CAN_H, CAN_L        5-8   servo 2: V+, GND, CAN_H, CAN_L
-  #   9-11  ESC 1 (forward boom): T, S, GND       12-14 ESC 2 (aft boom): T, S, GND
-  #   15-17 LED 1: 5 V, signal, GND               18-20 LED 2: 5 V, signal, GND
-  #   21-23 wingtip LED: 5 V, signal, GND         24-25 spare
-  # The CAN pair of each servo sits on adjacent pins (twist the pair in the cable).
-  # Motor numbers follow the ArduPilot QuadPlane Quad X default: 1 front right, 2 rear left,
-  # 3 front left, 4 rear right. So the left wing carries VTOL motor 3 (ESC 1, forward boom) and
-  # VTOL motor 2 (ESC 2, aft boom); the right wing carries VTOL motor 1 (ESC 1) and 4 (ESC 2).
-  # Servos and LEDs: servo 1 and 2, LEDs L1, L2 (motor tips, StrobeIT) and LT (wingtip,
-  # StrobeIT-Pro) per wing.
-  #
-  # DB-25 pair per wing: socket (female) on the fuselage side, plug (male) on the wing side, so the
-  # live pins are not exposed on the fuselage side. This gender choice is an assumption.
-  # TODO: the DB-25 pair is not fixed yet; the DB-25 socket and plug lines in the BOM (one in the
-  # fuselage file,
-  # one in the wing file) are placeholders until then.
-  # TODO: shell material and part numbers, contact type (crimp or solder), the contact wire range (it
-  # must take both the 22 AWG power wires and the 26 AWG signal wires) and the mating hood.
-  # TODO: the pin order is not fixed, so all pin references below use the pin labels. Change the
-  # label list in the four connectors together (the socket in actuators_left_fuselage_system.yaml,
-  # the plug in actuators_left_wing_system.yaml, and the same two for the right wing).
-  SPLIT_L_WING:
-    type: D-sub DB-25 plug
+  # ==== Wing side: wing-root connector and boom joints (Molex EXTreme Guardian HD) ==========
+  # Selected Dec 2026, replaces the DB-25 + 2 XT90 wing split and the M8 / bullet boom joints.
+  # Wing root: Molex 2195620027 plug (male) on the wing side; the receptacle is in
+  # actuators_left_fuselage_system.yaml. The power pads are wired in actuators_left_motors_system.yaml.
+  # Pin map (WingRoot_*.kicad_sch, PCBs/Wing Root; identical on both halves and both wings):
+  #   Power (130 A contacts): P1 VBAT_F, P2 GND_F (front-boom ESC), P3 GND_R, P4 VBAT_R (rear-boom ESC)
+  #   Servo 1 (aileron): V+ A1+B1, GND A2+B2, CAN_H C1, CAN_L D1
+  #   Servo 2 (ruddervator, continues through the rear boom joint): V+ A6+B6, GND A5+B5, CAN_H C6, CAN_L D6
+  #   LED1 (front-boom StrobeIT) 5V E1 / SIG D2 / GND C2; LED2 (rear-boom StrobeIT) E2 / D3 / C3;
+  #   LED3 (winglet StrobeIT-Pro) E3 / D4 / C4
+  #   ESC F (front boom): SIG E4 / TLM D5 / SGND B4; ESC R (rear boom): SIG E5 / TLM C5 / SGND E6
+  #   A3, A4, B3 not connected.
+  # The connector sits on a small PCB on each side (KiCad projects WingRoot_Female_FuselageSide and
+  # WingRoot_Male_WingSide); the harness wires solder to the board's wire pads (4 power, 23 signal).
+  # Pin labels below are the board net names, so pin references use labels.
+  # TODO: BOM line for the two custom PCBs per wing (not a WireViz connector part).
+  WR_L_WING:
+    type: Wing-root board, wing side (Molex EXTreme Guardian HD plug, 2P+30S+2P)
     subtype: male
-    pincount: 25
-    pinlabels: [SRV1_VPOS, SRV1_GND, SRV1_CANH, SRV1_CANL, SRV2_VPOS, SRV2_GND, SRV2_CANH, SRV2_CANL, ESC1_T, ESC1_S, ESC1_SGND, ESC2_T, ESC2_S, ESC2_SGND, LED1_5V, LED1_SIG, LED1_GND, LED2_5V, LED2_SIG, LED2_GND, LEDT_5V, LEDT_SIG, LEDT_GND, SPARE24, SPARE25]
+    manufacturer: Molex
+    mpn: "2195620027"
+    pinlabels: [VBAT_F, GND_F, GND_R, VBAT_R, SV1_PWR, SV1_GND, SV1_CANH, SV1_CANL, SV2_PWR, SV2_GND, SV2_CANH, SV2_CANL, LED1_5V, LED1_SIG, LED1_GND, LED2_5V, LED2_SIG, LED2_GND, LED3_5V, LED3_SIG, LED3_GND, MF_SIG, MF_TLM, MF_SGND, MR_SIG, MR_TLM, MR_SGND]
     hide_disconnected_pins: true
-    notes: "Left wing split, wing side. Provisional pin map, see above."
+    notes: "Left wing root, wing side. Wires solder to the board pads; power pads in actuators_left_motors_system.yaml."
+
+  # Boom joints: Molex EXTreme Guardian HD, 3 power + 15 signal. ESC / wing side = receptacle
+  # 2195640013 (female), motor / boom side = plug 2195620013 (male). Both boards are BOM lines in
+  # actuators_left_motors_system.yaml (with the phase pads); here only their LED and servo pads.
+  # Front boom (PCBs/Front Boom): P1-P3 phases A/B/C; StrobeIT +5V D1+E1, SIG E2, GND D3+E3.
+  # Rear boom (PCBs/Rear Boom): same, plus CAN servo V+ A1+B1+C1, GND A3+B3+C3, CAN_H B2, CAN_L C2.
+  FB_L_ESC_SIG:
+    type: Front-boom board, wing side (Molex 2195640013), LED pads only
+    pinlabels: [LED_5V, LED_SIG, LED_GND]
+    ignore_in_bom: true
+  FB_L_MOT_SIG:
+    type: Front-boom board, boom side (Molex 2195620013), LED pads only
+    pinlabels: [LED_5V, LED_SIG, LED_GND]
+    ignore_in_bom: true
+  RB_L_ESC_SIG:
+    type: Rear-boom board, wing side (Molex 2195640013), LED and servo pads only
+    pinlabels: [LED_5V, LED_SIG, LED_GND, SV_PWR, SV_GND, SV_CANH, SV_CANL]
+    ignore_in_bom: true
+  RB_L_MOT_SIG:
+    type: Rear-boom board, boom side (Molex 2195620013), LED and servo pads only
+    pinlabels: [LED_5V, LED_SIG, LED_GND, SV_PWR, SV_GND, SV_CANH, SV_CANL]
+    ignore_in_bom: true
 
   # Zeus Z1500-12V servo, DroneCAN version, one connector per servo. The servo has a 200 mm lead
   # (0.14 mm2 / AWG 26, UL1061) ending in an M5 waterproof 4-pin female connector (datasheet page
@@ -178,7 +185,7 @@ connectors:
 cables:
 
   # ---- Wing split, no sharing ----------------------------------------------------------
-  # Wing side: DB-25 plug -> servo M5 plug, LED and ESC signal pads (one cable per link).
+  # Wing side: wing-root plug board -> servo M5 plug, LED and ESC signal pads (one cable per link).
   # LED wires: 22 AWG (LED 0.8 A peak; the run may be a few metres).
   # Servo power, signal and CAN wires: 26 AWG. The servo power wires are 26 AWG so they fit the M5
   # plug solder cups (the servo lead itself is 26 AWG, and GH contacts take 26 AWG at most). The
@@ -194,14 +201,14 @@ cables:
     wirecount: 2
     gauge: 26 AWG
     colors: [RD, BK]
-    length: 0   # TODO: real length after layout analysis (wing plug to servo)
-    notes: "Left wing servo 1 power: 12 V and GND, wing plug to servo"
+    length: 0   # TODO: real length after layout analysis (wing-root board to servo)
+    notes: "Left wing servo 1 power: 12 V and GND, wing-root board to servo"
   W_ACT_11:
     wirecount: 2
     gauge: 26 AWG
     colors: [YE, GN]
-    length: 0   # TODO: real length after layout analysis (wing plug to servo)
-    notes: "Left wing servo 1 CAN pair, wing plug to servo (twisted pair)"
+    length: 0   # TODO: real length after layout analysis (wing-root board to servo)
+    notes: "Left wing servo 1 CAN pair, wing-root board to servo (twisted pair)"
 
   # Servo power, 26 AWG: voltage drop is about 1.8 V at the 2.2 A peak over a 3 m run one way (see
   # W_ACT_10).
@@ -209,57 +216,83 @@ cables:
     wirecount: 2
     gauge: 26 AWG
     colors: [RD, BK]
-    length: 0   # TODO: real length after layout analysis (wing plug to servo)
-    notes: "Left wing servo 2 power: 12 V and GND, wing plug to servo"
+    length: 0   # TODO: real length after layout analysis (wing-root board to boom board)
+    notes: "Left wing servo 2 power: 12 V and GND, wing-root board to rear-boom board (wing side)"
   W_ACT_13:
     wirecount: 2
     gauge: 26 AWG
     colors: [YE, GN]
-    length: 0   # TODO: real length after layout analysis (wing plug to servo)
-    notes: "Left wing servo 2 CAN pair, wing plug to servo (twisted pair)"
+    length: 0   # TODO: real length after layout analysis (wing-root board to boom board)
+    notes: "Left wing servo 2 CAN pair, wing-root board to rear-boom board (wing side) (twisted pair)"
   W_ACT_14:
     wirecount: 3
     gauge: 22 AWG
     colors: [RD, WH, BK]
-    length: 0   # TODO: real length after layout analysis (wing plug to LED)
-    notes: "Left wing LED 1 (StrobeIT): 5 V, signal, GND, wing plug to LED"
+    length: 0   # TODO: real length after layout analysis (wing-root board to boom board)
+    notes: "Left wing LED 1 (StrobeIT): 5 V, signal, GND, wing-root board to front-boom board (wing side)"
   W_ACT_15:
     wirecount: 3
     gauge: 22 AWG
     colors: [RD, WH, BK]
-    length: 0   # TODO: real length after layout analysis (wing plug to LED)
-    notes: "Left wing LED 2 (StrobeIT): 5 V, signal, GND, wing plug to LED"
+    length: 0   # TODO: real length after layout analysis (wing-root board to boom board)
+    notes: "Left wing LED 2 (StrobeIT): 5 V, signal, GND, wing-root board to rear-boom board (wing side)"
   W_ACT_16:
     wirecount: 3
     gauge: 22 AWG
     colors: [RD, WH, BK]
-    length: 0   # TODO: real length after layout analysis (wing plug to LED)
-    notes: "Left wing wingtip LED (StrobeIT-Pro): 5 V, signal, GND, wing plug to LED"
+    length: 0   # TODO: real length after layout analysis (wing-root board to LED)
+    notes: "Left wing wingtip LED (StrobeIT-Pro): 5 V, signal, GND, wing-root board to LED"
   W_ACT_17:
     wirecount: 3
     gauge: 26 AWG
     colors: [YE, WH, BK]
-    length: 0   # TODO: real length after layout analysis (wing plug to ESC)
-    notes: "Left wing ESC 1 (forward boom, VTOL motor 3, front left) signal: T, S, signal GND, wing plug to ESC"
+    length: 0   # TODO: real length after layout analysis (wing-root board to ESC)
+    notes: "Left wing ESC 1 (forward boom, VTOL motor 3, front left) signal: T, S, signal GND, wing-root board to ESC"
   W_ACT_18:
     wirecount: 3
     gauge: 26 AWG
     colors: [YE, WH, BK]
-    length: 0   # TODO: real length after layout analysis (wing plug to ESC)
-    notes: "Left wing ESC 2 (aft boom, VTOL motor 2, rear left) signal: T, S, signal GND, wing plug to ESC"
+    length: 0   # TODO: real length after layout analysis (wing-root board to ESC)
+    notes: "Left wing ESC 2 (aft boom, VTOL motor 2, rear left) signal: T, S, signal GND, wing-root board to ESC"
+
+  # Boom side of the boom joints (Dec 2026): boom board (motor side) -> LED / ruddervator servo.
+  W_ACT_67:
+    wirecount: 3
+    gauge: 22 AWG
+    colors: [RD, WH, BK]
+    length: 0   # TODO: real length after layout analysis (front-boom board to LED)
+    notes: "Left front-boom board (boom side) to LED L1 (StrobeIT): 5 V, signal, GND"
+  W_ACT_68:
+    wirecount: 3
+    gauge: 22 AWG
+    colors: [RD, WH, BK]
+    length: 0   # TODO: real length after layout analysis (rear-boom board to LED)
+    notes: "Left rear-boom board (boom side) to LED L2 (StrobeIT): 5 V, signal, GND"
+  W_ACT_69:
+    wirecount: 2
+    gauge: 26 AWG
+    colors: [RD, BK]
+    length: 0   # TODO: real length after layout analysis (rear-boom board to tail servo)
+    notes: "Left rear-boom board (boom side) to servo L2 power: 12 V and GND"
+  W_ACT_70:
+    wirecount: 2
+    gauge: 26 AWG
+    colors: [YE, GN]
+    length: 0   # TODO: real length after layout analysis (rear-boom board to tail servo)
+    notes: "Left rear-boom board (boom side) to servo L2 CAN pair (twisted pair)"
 
 connections:
 
-  # ==== Left wing, wing side of the DB-25 (provisional pin map) ====================
-  # The DB-25 plug connects to the wing consumers pin for pin (the cables use the pin labels).
+  # ==== Left wing, wing side of the wing-root connector (provisional pin map) ====================
+  # The wing-root plug board connects to the wing consumers pin for pin (the cables use the pin labels).
   # Its mate, the socket, is in the fuselage file.
 
   -
-    - SPLIT_L_WING: [SRV1_VPOS, SRV1_GND]
+    - WR_L_WING: [SV1_PWR, SV1_GND]
     - W_ACT_10: [1, 2]
     - SRV_L1_M: [V_POS, GND]
   -
-    - SPLIT_L_WING: [SRV1_CANH, SRV1_CANL]
+    - WR_L_WING: [SV1_CANH, SV1_CANL]
     - W_ACT_11: [1, 2]
     - SRV_L1_M: [CAN_H, CAN_L]
   -
@@ -267,34 +300,48 @@ connections:
     - -->
     - SRV_L1: [1, 2, 3, 4]
   -
-    - SPLIT_L_WING: [SRV2_VPOS, SRV2_GND]
+    - WR_L_WING: [SV2_PWR, SV2_GND]
     - W_ACT_12: [1, 2]
-    - SRV_L2_M: [V_POS, GND]
+    - RB_L_ESC_SIG: [SV_PWR, SV_GND]
   -
-    - SPLIT_L_WING: [SRV2_CANH, SRV2_CANL]
+    - WR_L_WING: [SV2_CANH, SV2_CANL]
     - W_ACT_13: [1, 2]
-    - SRV_L2_M: [CAN_H, CAN_L]
+    - RB_L_ESC_SIG: [SV_CANH, SV_CANL]
   -
     - SRV_L2_M: [1, 2, 3, 4]
     - -->
     - SRV_L2: [1, 2, 3, 4]
   -
-    - SPLIT_L_WING: [LED1_5V, LED1_SIG, LED1_GND]
+    - WR_L_WING: [LED1_5V, LED1_SIG, LED1_GND]
     - W_ACT_14: [1, 2, 3]
-    - LED_L1: [5V, SIGNAL, GND]
+    - FB_L_ESC_SIG: [LED_5V, LED_SIG, LED_GND]
   -
-    - SPLIT_L_WING: [LED2_5V, LED2_SIG, LED2_GND]
+    - WR_L_WING: [LED2_5V, LED2_SIG, LED2_GND]
     - W_ACT_15: [1, 2, 3]
-    - LED_L2: [5V, SIGNAL, GND]
+    - RB_L_ESC_SIG: [LED_5V, LED_SIG, LED_GND]
   -
-    - SPLIT_L_WING: [LEDT_5V, LEDT_SIG, LEDT_GND]
+    - WR_L_WING: [LED3_5V, LED3_SIG, LED3_GND]
     - W_ACT_16: [1, 2, 3]
     - LED_LT: [5V, SIGNAL, GND]
   -
-    - SPLIT_L_WING: [ESC1_T, ESC1_S, ESC1_SGND]
+    - WR_L_WING: [MF_TLM, MF_SIG, MF_SGND]
     - W_ACT_17: [1, 2, 3]
     - ESC_VTOL3_SIG: [T, S, SIG_GND]
   -
-    - SPLIT_L_WING: [ESC2_T, ESC2_S, ESC2_SGND]
+    - WR_L_WING: [MR_TLM, MR_SIG, MR_SGND]
     - W_ACT_18: [1, 2, 3]
     - ESC_VTOL2_SIG: [T, S, SIG_GND]
+
+  # Boom side of the boom joints (Dec 2026). The wing cables above end on the ESC-side boards.
+  - - FB_L_MOT_SIG: [LED_5V, LED_SIG, LED_GND]
+    - W_ACT_67: [1, 2, 3]
+    - LED_L1: [5V, SIGNAL, GND]
+  - - RB_L_MOT_SIG: [LED_5V, LED_SIG, LED_GND]
+    - W_ACT_68: [1, 2, 3]
+    - LED_L2: [5V, SIGNAL, GND]
+  - - RB_L_MOT_SIG: [SV_PWR, SV_GND]
+    - W_ACT_69: [1, 2]
+    - SRV_L2_M: [V_POS, GND]
+  - - RB_L_MOT_SIG: [SV_CANH, SV_CANL]
+    - W_ACT_70: [1, 2]
+    - SRV_L2_M: [CAN_H, CAN_L]
